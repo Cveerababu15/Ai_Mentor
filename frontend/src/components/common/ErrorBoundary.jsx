@@ -1,29 +1,19 @@
 import React, { Component } from "react";
 
 class ErrorBoundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, error: null };
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
   }
 
-  // 1. React calls this when an error is thrown in any child component
-  static getDerivedStateFromError(error) {
-    return { hasError: true, error };
-  }
-
-  // 2. Log the error details for debugging
   componentDidCatch(error, errorInfo) {
-    console.error("Unhandled render error:", error, errorInfo?.componentStack);
+    window.dispatchEvent(new Event("app:render-error"));
+    console.error("Unhandled render error:", error, errorInfo.componentStack);
   }
 
-  // 3. User action: reload the browser
   handleReload = () => {
     window.location.reload();
-  };
-
-  // 4. User action: reset state when navigating away
-  handleReset = () => {
-    this.setState({ hasError: false, error: null });
   };
 
   render() {
@@ -74,7 +64,6 @@ class ErrorBoundary extends Component {
             </button>
             <a
               href="/dashboard"
-              onClick={this.handleReset}
               className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
             >
               Go to Dashboard

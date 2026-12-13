@@ -42,6 +42,8 @@ const hideStartupLoader = () => {
 
 const isInitialDashboardRoute = window.location.pathname === "/dashboard";
 
+window.addEventListener("app:render-error", hideStartupLoader, { once: true });
+
 if (isInitialDashboardRoute) {
   window.addEventListener("app:initial-content-ready", hideStartupLoader, { once: true });
 } else {

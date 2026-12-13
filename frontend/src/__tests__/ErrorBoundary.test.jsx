@@ -1,7 +1,15 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
+import DashboardLayout from "../components/DashboardLayout";
 import ErrorBoundary from "../components/common/ErrorBoundary";
+
+vi.mock("../components/Header", () => ({ default: () => <header>Header</header> }));
+vi.mock("../components/Sidebar", () => ({
+  default: () => <Link to="/dashboard">Dashboard</Link>,
+}));
+vi.mock("../context/SidebarContext", () => ({ useSidebar: () => ({}) }));
 
 // A dummy component that we can tell to crash on command
 const CrashingComponent = ({ shouldThrow = true }) => {
@@ -20,12 +28,8 @@ describe("ErrorBoundary", () => {
   });
 
   afterEach(() => {
-    // 1. Unmounts React components
     cleanup();
-    // 2. Physically wipes the DOM clean so tests never leak elements into each other
-    document.body.innerHTML = "";
-    // 3. Restores console.error
-    consoleErrorSpy.mockRestore();
+    vi.restoreAllMocks();
   });
 
   it("renders children normally when no error occurs", () => {
@@ -61,6 +65,20 @@ describe("ErrorBoundary", () => {
     expect(screen.getByRole("link", { name: /go to dashboard/i })).toBeTruthy();
   });
 
+  it("links to the dashboard without retrying the crashed page", () => {
+    render(
+      <ErrorBoundary>
+        <CrashingComponent />
+      </ErrorBoundary>,
+    );
+    const link = screen.getByRole("link", { name: /go to dashboard/i });
+    expect(link.getAttribute("href")).toBe("/dashboard");
+    link.addEventListener("click", (event) => event.preventDefault());
+    consoleErrorSpy.mockClear();
+    fireEvent.click(link);
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+  });
+
   it("logs unhandled error details with console.error", () => {
     render(
       <ErrorBoundary>
@@ -68,7 +86,43 @@ describe("ErrorBoundary", () => {
       </ErrorBoundary>,
     );
 
-    expect(consoleErrorSpy).toHaveBeenCalled();
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      "Unhandled render error:",
+      expect.objectContaining({ message: "Simulated render crash" }),
+      expect.stringContaining("CrashingComponent"),
+    );
+    expect(screen.queryByText(/Simulated render crash/)).toBeNull();
+  });
+
+  it("reveals the fallback at startup and recovers on sidebar navigation", async () => {
+    const onError = vi.fn();
+    window.addEventListener("app:render-error", onError, { once: true });
+    Object.defineProperty(HTMLElement.prototype, "scrollTo", {
+      configurable: true,
+      value: vi.fn(),
+    });
+    try {
+      render(
+        <MemoryRouter initialEntries={["/analytics"]}>
+          <Routes>
+            <Route element={<DashboardLayout />}>
+              <Route path="/analytics" element={<CrashingComponent />} />
+              <Route path="/dashboard" element={<CrashingComponent shouldThrow={false} />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>,
+      );
+      expect(onError).toHaveBeenCalledOnce();
+      expect(screen.getByRole("alert")).toBeTruthy();
+      const header = screen.getByRole("banner");
+      fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
+      expect(await screen.findByText("Healthy Component Content")).toBeTruthy();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByRole("banner")).toBe(header);
+    } finally {
+      delete HTMLElement.prototype.scrollTo;
+      window.removeEventListener("app:render-error", onError);
+    }
   });
 
   it("renders custom fallback prop when provided", () => {

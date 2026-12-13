@@ -5,6 +5,7 @@ import Sidebar from "./Sidebar";
 import { useSidebar } from "../context/SidebarContext";
 import LoadingSpinner from "./common/LoadingSpinner";
 import ErrorBoundary from "./common/ErrorBoundary";
+
 const routeToPage = {
   "/dashboard": "dashboard",
   "/analytics": "analytics",
@@ -44,7 +45,7 @@ const DashboardLayout = () => {
           isDesktop ? (sidebarCollapsed ? "ml-18" : "ml-61.25") : ""
         }`}
       >
-        <ErrorBoundary>
+        <ErrorBoundary key={location.pathname}>
           <Suspense fallback={<LoadingSpinner />}>
             <Outlet />
           </Suspense>
