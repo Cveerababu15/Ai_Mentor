@@ -39,3 +39,10 @@ def test_graceful_server_main_configures_logging_and_starts_server():
     )
     mock_server_cls.assert_called_once_with(mock_config.return_value)
     mock_server_instance.run.assert_called_once()
+
+
+def test_unrecognized_level_falls_back_to_info(monkeypatch):
+    monkeypatch.setenv("AI_SERVICE_LOG_LEVEL", "BASIC_FORMAT")
+    with patch("backend.utils.logging_utils.logging.basicConfig") as basic:
+        configure_logging()
+    assert basic.call_args.kwargs["level"] == logging.INFO
