@@ -1,7 +1,9 @@
 import { createElement, useEffect, useState } from "react";
 import { callApi } from "../utils/api";
-import { BookOpen, Users, GraduationCap, CreditCard, ShieldAlert } from "lucide-react";
+import { BookOpen, Users, GraduationCap, CreditCard } from "lucide-react";
 import TopPerformingCourses from "../components/dashboard/TopPerformingCourses";
+import PlatformAnalyticsChart from "../components/dashboard/PlatformAnalyticsChart";
+
 // Updated Metric component with predictable Tailwind styling arrays
 const Metric = ({ label, value, icon, type }) => {
   // Explicit mapping so Tailwind detects and compiles the color utilities correctly
@@ -82,20 +84,12 @@ function DashboardPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-8 bg-canvas-alt rounded-3xl p-8 border border-border/50 border-dashed flex flex-col items-center justify-center text-center">
-          <ShieldAlert className="w-12 h-12 text-muted mx-auto mb-4 opacity-20" />
-          <h3 className="text-lg font-bold text-main opacity-40 uppercase tracking-widest">
-            Platform Insights Coming Soon
-          </h3>
-          <p className="text-xs text-muted mt-2 max-w-sm mx-auto">
-            Detailed charts and activity graphs are being prepared to help you make better
-            data-driven decisions.
-          </p>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-8">
+          <PlatformAnalyticsChart analyticsData={stats?.analytics} />
         </div>
-
         <div className="lg:col-span-4">
-          <TopPerformingCourses />
+          <TopPerformingCourses enrollmentCounts={stats?.enrollmentCounts} />
         </div>
       </div>
     </div>

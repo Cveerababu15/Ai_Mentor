@@ -95,4 +95,24 @@ describe("TopPerformingCourses", () => {
       expect(screen.getByText(/Failed to load course rankings: Network failure/i)).toBeTruthy();
     });
   });
+
+  it("uses the dashboard counts without fetching individual enrollments", async () => {
+    mockCallApi.mockResolvedValue({ success: true, data: [{ id: 1, title: "JS" }] });
+    render(
+      <MemoryRouter>
+        <TopPerformingCourses enrollmentCounts={{ 1: 42 }} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("42 Enrollments")).toBeTruthy();
+    expect(mockCallApi).toHaveBeenCalledTimes(1);
+  });
+
+  it("includes later pages and accepts the list endpoint's course string", async () => {
+    mockCallApi.mockImplementation(async (url) => {
+      if (url === "/admin/courses") return { data: [{ id: 1, title: "JS" }] };
+      return { totalPages: 2, data: [{ course: "JS" }] };
+    });
+    renderCard();
+    expect(await screen.findByText("2 Enrollments")).toBeTruthy();
+  });
 });

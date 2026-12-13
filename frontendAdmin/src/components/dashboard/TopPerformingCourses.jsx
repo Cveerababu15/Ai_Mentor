@@ -43,7 +43,7 @@ const extractList = (res, key) => {
   return [];
 };
 
-export default function TopPerformingCourses() {
+export default function TopPerformingCourses({ enrollmentCounts } = {}) {
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -58,18 +58,30 @@ export default function TopPerformingCourses() {
 
         const [coursesRes, enrollmentsRes] = await Promise.all([
           callApi("/admin/courses"),
-          callApi("/admin/enrollments?type=list").catch(() => null),
+          enrollmentCounts ? null : callApi("/admin/enrollments?type=list"),
         ]);
 
         const courseList = extractList(coursesRes, "courses");
-        const enrollmentList = extractList(enrollmentsRes, "enrollments");
+        const enrollmentList = [...extractList(enrollmentsRes, "enrollments")];
+        // Older APIs only expose paged lists. An integrated dashboard supplies
+        // the complete counts from the existing enrollment stats request.
+        for (let page = 2; mounted && page <= (enrollmentsRes?.totalPages ?? 1); page++) {
+          const next = await callApi(`/admin/enrollments?type=list&page=${page}`);
+          enrollmentList.push(...extractList(next, "enrollments"));
+        }
 
-        const countsByCourseId = new Map();
+        const countsByCourseId = new Map(Object.entries(enrollmentCounts ?? {}));
         const countsByTitle = new Map();
 
         for (const item of enrollmentList) {
           const cid = item?.courseId ?? item?.CourseId ?? item?.course?.id ?? item?.course?._id;
-          const title = (item?.courseTitle ?? item?.course?.title ?? "").trim().toLowerCase();
+          const title = (
+            item?.courseTitle ??
+            item?.course?.title ??
+            (typeof item?.course === "string" ? item.course : "")
+          )
+            .trim()
+            .toLowerCase();
 
           if (cid !== undefined && cid !== null) {
             const key = String(cid);
@@ -84,7 +96,7 @@ export default function TopPerformingCourses() {
             const idKey = String(course.id ?? course._id ?? "");
             const titleKey = (course.title || "").trim().toLowerCase();
             const enrollmentCount =
-              enrollmentList.length > 0
+              enrollmentCounts || enrollmentList.length > 0
                 ? (countsByCourseId.get(idKey) ?? countsByTitle.get(titleKey) ?? 0)
                 : Number(course.studentsCount ?? course.enrollmentsCount ?? 0) || 0;
 
@@ -96,12 +108,11 @@ export default function TopPerformingCourses() {
               enrollments: enrollmentCount,
             };
           })
-          .sort((a, b) => b.enrollments - a.enrollments)
-          .slice(0, 5);
+          .sort((a, b) => b.enrollments - a.enrollments);
 
         const totalEnrollments = ranked.reduce((sum, item) => sum + item.enrollments, 0);
 
-        const withShare = ranked.map((item) => ({
+        const withShare = ranked.slice(0, 5).map((item) => ({
           ...item,
           share:
             totalEnrollments > 0
@@ -127,7 +138,7 @@ export default function TopPerformingCourses() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [enrollmentCounts]);
 
   return (
     <section
