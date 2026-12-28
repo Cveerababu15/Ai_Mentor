@@ -4,7 +4,8 @@ import express from "express";
 import ContactMessage from "../models/Contactmessage.js";
 import { optionalProtect } from "../middleware/authMiddleware.js";
 import { BadRequestError, ValidationError } from "../utils/error.js";
-
+import validate from "../middleware/validate.js";
+import { contactMessageSchema } from "../schemas/learnerRoutesSchema.js";
 const router = express.Router();
 
 const log = buildLogger("CONTACT");
@@ -18,62 +19,67 @@ Body:
   message: "My message here..."
 }
 */
-router.post("/", optionalProtect, async (req, res, next) => {
-  try {
-    let { email, subject, message } = req.body;
+router.post(
+  "/",
+  validate({ body: contactMessageSchema }),
+  optionalProtect,
+  async (req, res, next) => {
+    try {
+      let { email, subject, message } = req.body;
 
-    email = email?.trim();
-    subject = subject?.trim();
-    message = message?.trim();
+      email = email?.trim();
+      subject = subject?.trim();
+      message = message?.trim();
 
-    if (!email) {
-      throw new BadRequestError("Email is required");
-    }
+      if (!email) {
+        throw new BadRequestError("Email is required");
+      }
 
-    if (!subject || subject.length < 3) {
-      throw new BadRequestError("Subject must be at least 3 characters");
-    }
+      if (!subject || subject.length < 3) {
+        throw new BadRequestError("Subject must be at least 3 characters");
+      }
 
-    if (!message || message.length < 10) {
-      throw new BadRequestError("Message must be at least 10 characters");
-    }
+      if (!message || message.length < 10) {
+        throw new BadRequestError("Message must be at least 10 characters");
+      }
 
-    // Save message in DB - userId derived securely from auth token, not body
-    const savedMessage = await ContactMessage.create({
-      userId: req.user?.id ?? null,
-      email,
-      subject,
-      message,
-    });
-
-    return res.status(201).json({
-      success: true,
-      message: "Your message has been sent successfully!",
-      data: savedMessage,
-    });
-  } catch (error) {
-    if (error?.name === "SequelizeValidationError") {
-      log.warn(
-        { event: "contact_failure", classification: "validation_error" },
-        "Contact validation failed",
-      );
-      const details = (error.errors || []).map((issue) => ({
-        path: issue.path || "email",
-        message: issue.message,
-      }));
-      const validationError = new ValidationError(details, "Request validation failed");
-      return res.status(validationError.statusCode).json({
-        success: false,
-        error: {
-          code: validationError.code,
-          message: validationError.message,
-          details: validationError.details,
-        },
+      // Save message in DB - userId derived securely from auth token, not body
+      const savedMessage = await ContactMessage.create({
+        userId: req.user?.id ?? null,
+        email,
+        subject,
+        message,
       });
-    }
 
-    return next(error);
-  }
-});
+      return res.status(201).json({
+        success: true,
+        message: "Your message has been sent successfully!",
+        data: savedMessage,
+      });
+    } catch (error) {
+      if (error?.name === "SequelizeValidationError") {
+        log.warn(
+          { event: "contact_failure", classification: "validation_error" },
+          "Contact validation failed",
+        );
+        const details = (error.errors || []).map((issue) => ({
+          path: issue.path || "email",
+          message: issue.message,
+        }));
+        const validationError = new ValidationError(details, "Request validation failed");
+        return res.status(validationError.statusCode).json({
+          success: false,
+          error: {
+            code: validationError.code,
+            message: validationError.message,
+            details: validationError.details,
+          },
+        });
+      }
+
+      return next(error);
+    }
+  },
+);
 
 export default router;
