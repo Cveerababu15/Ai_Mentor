@@ -57,6 +57,6 @@ router.patch(
   validate({ params: announcementParamsSchema }),
   markCourseAnnouncementRead,
 );
-router.patch("/:id/read", protect, validate({ params: notificationIdParamsSchema }), markAsRead);
+router.patch("/:id/read", protect, markAsRead);
 
 export default router;
